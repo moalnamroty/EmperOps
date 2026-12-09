@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -20,16 +20,33 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Build APK with Godot
-        uses: josephbmanley/build-godot-action@v1.4.0
-        with:
-          name: ember-ops
-          preset: Android
-          debug: true
-          godot-version: '4.3'
-          godot-sub-version: 'stable'
+      - name: Download Godot 4.3 and Templates
+        run: |
+          wget https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip Godot_v4.3-stable_linux.x86_64.zip
+          mv Godot_v4.3-stable_linux.x86_64 godot
+          chmod +x godot
+          
+          wget https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          unzip Godot_v4.3-stable_export_templates.tpz -d ~/.local/share/godot/export_templates/4.3.stable
+          mv ~/.local/share/godot/export_templates/4.3.stable/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+          rm -rf ~/.local/share/godot/export_templates/4.3.stable/templates
 
-      - name: Upload APK Artifact
+      - name: Generate Debug Keystore
+        run: |
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+
+      - name: Import Godot Project
+        run: |
+          ./godot --headless --editor --quit
+
+      - name: Export APK
+        run: |
+          mkdir -p build/android
+          ./godot --headless --export-debug "Android" build/android/ember-ops.apk
+
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Ember-Ops-APK
